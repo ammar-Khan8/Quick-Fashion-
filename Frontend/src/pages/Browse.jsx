@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import './Browse.css';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { API_URL } from '../config/api';
 
 const PAGE_SIZE = 40;
 
@@ -53,7 +54,7 @@ export default function Browse() {
       params.set('page', page);
       params.set('limit', PAGE_SIZE);
 
-      const response = await fetch(`http://localhost:3000/api/products?${params}`);
+      const response = await fetch(`${API_URL}/api/products?${params}`);
       if (!response.ok) throw new Error('Network response was not ok');
       const data = await response.json();
 

@@ -9,7 +9,7 @@ import adminRouter from './routes/admin.js';
 // import paymentsRouter from './routes/payments.js';
 
 const app = express();
-const port = 3000;
+const port = process.env.PORT || 3000;
 
 // credentials: true is required so the browser sends the httpOnly refresh-token
 // cookie on cross-origin requests (e.g. Vite dev server → Express)

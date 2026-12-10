@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { API_URL } from '../config/api';
 
 const GENDER_COLORS = {
   women:  { bg: '#fff0f5', text: '#c2185b', border: '#f48fb1' },
@@ -19,7 +20,7 @@ export default function AdminProducts() {
   const [sortDir, setSortDir]   = useState('asc');
 
   useEffect(() => {
-    fetch('http://localhost:3000/api/admin/products')
+    fetch(`${API_URL}/api/admin/products`)
       .then(r => { if (!r.ok) throw new Error('Failed'); return r.json(); })
       .then(d => setProducts(d.products || []))
       .catch(() => setError('Could not load products. Is the backend running?'))

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import './Product.css';
+import { API_URL } from '../config/api';
 
 const Product = () => {
   const { id } = useParams();
@@ -13,7 +14,7 @@ const Product = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setLoading(true);
 
-    fetch(`http://localhost:3000/api/products/${id}`)
+    fetch(`${API_URL}/api/products/${id}`)
       .then((res) => {
         if (!res.ok) throw new Error('Product not found');
         return res.json();

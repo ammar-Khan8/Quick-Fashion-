@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import './Home.css';
+import { API_URL } from '../config/api';
 
 // ─── Scroll fade-in hook (bidirectional — fades in AND out) ───────────────────────
 function useInView(options = {}) {
@@ -62,7 +63,7 @@ export default function Home() {
     setSaleLoading(true);
     setSaleProducts([]);
 
-    fetch(`http://localhost:3000/api/products?limit=8&page=1`)
+    fetch(`${API_URL}/api/products?limit=8&page=1`)
       .then((r) => r.json())
       .then((data) => {
         const items = (data.products || []).map((p) => ({
@@ -81,7 +82,7 @@ export default function Home() {
     setNewArrivalsLoading(true);
     setNewArrivals([]);
 
-    fetch('http://localhost:3000/api/products?limit=4&page=1')
+    fetch(`${API_URL}/api/products?limit=4&page=1`)
       .then((r) => r.json())
       .then((data) => {
         const items = (data.products || []).map((p) => ({
