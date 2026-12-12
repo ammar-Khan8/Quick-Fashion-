@@ -1,0 +1,54 @@
+EMAIL VERIFICATION WITH NODEMAILER — CHANGE LOG
+=================================================
+
+1. Backend/Expreserver/package.json (MODIFIED)
+   - Why: Add the `nodemailer` package to send verification emails via Gmail SMTP without requiring a custom domain.
+   - Original purpose: Defines backend dependencies and npm scripts for the Express server.
+   - New modification: Added `nodemailer` to `dependencies` (via `npm install nodemailer`) so the backend can create an SMTP transporter and send emails.
+
+2. Backend/Expreserver/package-lock.json (MODIFIED)
+   - Why: Updated automatically when installing `nodemailer`.
+   - Original purpose: Locks exact dependency versions for reproducible installs.
+   - New modification: Records the installed `nodemailer` version and its tree.
+
+3. Backend/Expreserver/.env (MODIFIED — gitignored)
+   - Why: Provide Gmail SMTP credentials and the frontend base URL for verification links.
+   - Original purpose: Stores local environment secrets and configuration (database URL, JWT secrets, API keys).
+   - New modification: Added `EMAIL_USER`, `EMAIL_PASS` (Gmail App Password), and `FRONTEND_URL` (`http://localhost:5173` locally).
+
+4. Backend/Expreserver/utils/mailer.js (ADDED)
+   - Why: Encapsulate Nodemailer email-sending logic in a reusable module.
+   - Original purpose: New file (did not exist previously).
+   - New addition: Configures a `nodemailer` Gmail SMTP transporter using `process.env.EMAIL_USER` and `process.env.EMAIL_PASS`, and exports `sendVerificationEmail(to, name, verificationUrl)` to send HTML verification emails with a 24-hour verification link.
+
+5. Backend/Expreserver/controllers/authController.js (MODIFIED)
+   - Why: Enforce email verification on signup and block unverified users from logging in.
+   - Original purpose: Handles user registration, login, profile fetching, JWT refresh token rotation, and logout.
+   - New modification:
+     - Imports `sendVerificationEmail` from `../utils/mailer.js`.
+     - Updates `findUserByEmail` to also select `email_verified`.
+     - Updates `registerUser` to insert `email_verified = FALSE`, generate a 24-hour signed `verificationToken` (JWT containing `userId`, `email`, `purpose: 'email-verification'`), send the verification email via `sendVerificationEmail`, roll back the user insert if sending fails, and return `{ requiresVerification: true, message, user }` instead of issuing login tokens immediately.
+     - Updates `loginUser` to reject unverified accounts (`!user.email_verified`) with HTTP 403.
+     - Adds `verifyEmail` controller to validate the JWT verification token (signature, expiry, `purpose`, and `userId`) and mark `email_verified = TRUE` in `users`.
+
+6. Backend/Expreserver/routes/auth.js (MODIFIED)
+   - Why: Expose an HTTP endpoint for the verification link clicked from the user's email.
+   - Original purpose: Maps `/api/auth/*` routes (`/register`, `/login`, `/refresh`, `/logout`, `/profile`) to `authController`.
+   - New modification: Imports `verifyEmail` and registers `GET /api/auth/verify-email`.
+
+7. Frontend/src/pages/Login.jsx (MODIFIED)
+   - Why: Show a "check your email" confirmation after signup instead of redirecting straight to `/profile`, and use `API_URL` so auth requests work in both local dev and Vercel production.
+   - Original purpose: Renders the Sign In and Create Account forms and handles login/registration API calls.
+   - New modification:
+     - Imports `API_URL` from `../config/api` and uses `${API_URL}/api/auth/login` and `${API_URL}/api/auth/register`.
+     - Checks `data.requiresVerification` on registration, clears the form, and displays a green success message instructing the user to check their email for the verification link.
+
+8. Frontend/src/pages/VerifyEmail.jsx (ADDED)
+   - Why: Provide a dedicated page for users to land on when they click the verification link in their email.
+   - Original purpose: New file (did not exist previously).
+   - New addition: Reads the `token` query parameter, calls `GET ${API_URL}/api/auth/verify-email?token=...`, displays loading/success/error states, and provides a "Go to Sign In" button.
+
+9. Frontend/src/App.jsx (MODIFIED)
+   - Why: Register the `/verify-email` route in React Router.
+   - Original purpose: Defines top-level client-side routes for the React application.
+   - New modification: Imports `VerifyEmail` and adds `<Route path="/verify-email" element={<VerifyEmail />} />`.

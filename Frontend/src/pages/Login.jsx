@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import './Login.css';
+import { API_URL } from '../config/api';
 
 const Login = ({ initialMode = 'signin' }) => {
   const location = useLocation();
@@ -23,6 +24,7 @@ const Login = ({ initialMode = 'signin' }) => {
   const [rgPassword, setRgPassword] = useState('');
   const [rgConfirm, setRgConfirm] = useState('');
   const [rgError, setRgError] = useState('');
+  const [rgSuccess, setRgSuccess] = useState('');
   const [rgLoading, setRgLoading] = useState(false);
 
   const handleSignIn = async (e) => {
@@ -31,7 +33,7 @@ const Login = ({ initialMode = 'signin' }) => {
     setSiLoading(true);
 
     try {
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -43,6 +45,17 @@ const Login = ({ initialMode = 'signin' }) => {
       if (!response.ok) {
         setSiError(data.error || 'Invalid email or password. Please try again.');
         setSiLoading(false);
+        return;
+      }
+
+      if (data.requiresVerification) {
+        setRgSuccess(
+          data.message || `Verification email sent to ${rgEmail}. Please check your inbox to verify your account.`
+        );
+        setRgName('');
+        setRgEmail('');
+        setRgPassword('');
+        setRgConfirm('');
         return;
       }
 
@@ -68,6 +81,7 @@ const Login = ({ initialMode = 'signin' }) => {
   const handleRegister = async (e) => {
     e.preventDefault();
     setRgError('');
+    setRgSuccess('');
 
     if (rgPassword !== rgConfirm) {
       setRgError("Passwords don't match. Please re-enter.");
@@ -82,7 +96,7 @@ const Login = ({ initialMode = 'signin' }) => {
     setRgLoading(true);
 
     try {
-      const response = await fetch('/api/auth/register', {
+      const response = await fetch(`${API_URL}/api/auth/register`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -94,6 +108,17 @@ const Login = ({ initialMode = 'signin' }) => {
       if (!response.ok) {
         setRgError(data.error || 'Registration failed. Please try again.');
         setRgLoading(false);
+        return;
+      }
+
+      if (data.requiresVerification) {
+        setRgSuccess(
+          data.message || `Verification email sent to ${rgEmail}. Please check your inbox to verify your account.`
+        );
+        setRgName('');
+        setRgEmail('');
+        setRgPassword('');
+        setRgConfirm('');
         return;
       }
 
@@ -288,6 +313,22 @@ const Login = ({ initialMode = 'signin' }) => {
               <div className={`error-msg ${rgError ? 'show' : ''}`}>
                 {rgError}
               </div>
+
+              {rgSuccess && (
+                <div
+                  style={{
+                    marginBottom: '14px',
+                    padding: '12px 14px',
+                    borderRadius: '4px',
+                    backgroundColor: '#eef8f0',
+                    color: '#1b5e20',
+                    border: '1px solid #a5d6a7',
+                    fontSize: '0.9rem',
+                  }}
+                >
+                  {rgSuccess}
+                </div>
+              )}
 
               <button type="submit" className="btn-primary" disabled={rgLoading}>
                 {rgLoading ? 'Creating Account...' : 'Create Account'}

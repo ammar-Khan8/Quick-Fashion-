@@ -8,6 +8,7 @@ import Browse from "./pages/Browse";
 import Cart from "./pages/Cart";
 import Product from "./pages/Product";
 import AdminProducts from "./pages/AdminProducts";
+import VerifyEmail from "./pages/VerifyEmail";
 
 import Navbar from "./Layout/Navbar";
 import Footer from "./Layout/Footer";
@@ -30,6 +31,7 @@ const App = () => {
           <Route path="/cart" element={<Cart />} />
           <Route path="/product/:id" element={<Product />} />
           <Route path="/admin/products" element={<AdminProducts />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
         </Routes>
       </main>
 

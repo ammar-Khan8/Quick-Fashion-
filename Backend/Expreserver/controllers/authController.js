@@ -2,6 +2,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import pool from '../db/postgres.js';
+import { sendVerificationEmail } from '../utils/mailer.js';
+
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const REFRESH_SECRET = process.env.REFRESH_SECRET;
@@ -92,7 +95,7 @@ async function storeRefreshToken(userId, refreshToken) {
 
 async function findUserByEmail(email) {
   const result = await pool.query(
-    'SELECT id, name, email, password_hash FROM users WHERE email = $1',
+    'SELECT id, name, email, password_hash, email_verified FROM users WHERE email = $1',
     [email]
   );
   // u may be asking what $1 is here, its a parameterized query syntax used in PostgreSQL
@@ -116,35 +119,33 @@ export async function registerUser(req, res) {
     }
 
     const passwordHash = await bcrypt.hash(password, 12); //kind of high maybe
+
     const insert = await pool.query(
-      'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',
+      'INSERT INTO users (name, email, password_hash, email_verified) VALUES ($1, $2, $3, FALSE) RETURNING id, name, email, email_verified',
       [name, email, passwordHash] // we are inserting a new user into the users table with the
-      //provided name, email, and hashed password.
+      //provided name, email, hashed password, and email_verified = FALSE.
     );
 
-    const user = insert.rows[0]; //anywhere u see rows[0] is from supabase its not an sql thing its 
-    // just how supabase returns data. anyway, this line is taking the first row of the result from
-    // the insert query, which should contain the newly created user's information (id, name, email,
-    // created_at) and storing it in the user variable. it will also return id, name, email, 
-    // created_at because of the RETURNING clause in the SQL query.
+    const user = insert.rows[0];
+    const verificationToken = jwt.sign(
+      { userId: user.id, email: user.email, purpose: 'email-verification' },
+      JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+    const verificationUrl = `${FRONTEND_URL}/verify-email?token=${verificationToken}`;
 
-    // Create access token (short-lived, used for API requests)
-    const accessToken = createAccessToken(user.id);
+    try {
+      await sendVerificationEmail(user.email, user.name, verificationUrl);
+    } catch (mailError) {
+      console.error('Failed to send verification email:', mailError);
+      await pool.query('DELETE FROM users WHERE id = $1', [user.id]);
+      return res.status(500).json({ error: 'Failed to send verification email. Please try again.' });
+    }
 
-    // Create refresh token (long-lived, used to get new access tokens when expired)
-    const refreshToken = createRefreshToken(user.id);
-
-    // Store hashed refresh token in the database
-    await storeRefreshToken(user.id, refreshToken);
-
-    // Send the refresh token as an httpOnly cookie — it never goes in the JSON body.
-    // JS on the page cannot access httpOnly cookies at all.
-    setRefreshTokenCookie(res, refreshToken);
-
-    // Only the access token goes in the response body.
     return res.status(201).json({
+      message: 'Registration successful. Please check your email to verify your account.',
+      requiresVerification: true,
       user,
-      accessToken
     });
   } catch (error) {
     console.error('registerUser error:', error);
@@ -168,6 +169,12 @@ export async function loginUser(req, res) {
     const passwordMatches = await bcrypt.compare(password, user.password_hash);
     if (!passwordMatches) {
       return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    if (!user.email_verified) {
+      return res.status(403).json({
+        error: 'Please verify your email before logging in. Check your inbox for the verification link.',
+      });
     }
 
     // Create access token (short-lived, used for API requests)
@@ -307,6 +314,48 @@ export async function refreshAccessToken(req, res) {
     return res.json({ accessToken: newAccessToken });
   } catch (error) {
     console.error('refreshAccessToken error:', error);
+    return res.status(500).json({ error: 'Internal server error.' });
+  }
+}
+
+export async function verifyEmail(req, res) {
+  try {
+    const token = req.query.token || req.body?.token;
+    if (!token) {
+      return res.status(400).json({ error: 'Verification token is required.' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET);
+    } catch {
+      return res.status(400).json({ error: 'Verification link is invalid or has expired.' });
+    }
+
+    if (decoded.purpose !== 'email-verification' || !decoded.userId) {
+      return res.status(400).json({ error: 'Invalid verification token.' });
+    }
+
+    const result = await pool.query(
+      'SELECT id, email_verified FROM users WHERE id = $1',
+      [decoded.userId]
+    );
+
+    if (!result.rows.length) {
+      return res.status(400).json({ error: 'User not found for this verification link.' });
+    }
+
+    const user = result.rows[0];
+    if (!user.email_verified) {
+      await pool.query(
+        'UPDATE users SET email_verified = TRUE WHERE id = $1',
+        [user.id]
+      );
+    }
+
+    return res.json({ message: 'Email verified successfully! You can now sign in.' });
+  } catch (error) {
+    console.error('verifyEmail error:', error);
     return res.status(500).json({ error: 'Internal server error.' });
   }
 }
