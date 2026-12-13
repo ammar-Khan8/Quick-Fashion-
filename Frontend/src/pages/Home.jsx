@@ -24,26 +24,26 @@ function useInView(options = {}) {
 // ─── Product categories — keyed by gender, matching actual DB categories ────────
 const CATEGORIES_BY_GENDER = {
   women: [
-    { id: 'Kurti',     label: 'Kurti',     image: null },
-    { id: 'Dress',     label: 'Dress',     image: null },
-    { id: 'Skirt',     label: 'Skirt',     image: null },
-    { id: 'Top',       label: 'Top',       image: null },
-    { id: 'Tracksuit', label: 'Tracksuit', image: null },
-    { id: 'Blouse',    label: 'Blouse',    image: null },
-    { id: 'Leggings',  label: 'Leggings',  image: null },
-    { id: 'Jumpsuit',  label: 'Jumpsuit',  image: null },
-    { id: 'Saree',     label: 'Saree',     image: null },
+    { id: 'Kurti',     label: 'Kurti',     image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1360-image-1.jpg' },
+    { id: 'Dress',     label: 'Dress',     image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1116-image-1.jpg' },
+    { id: 'Skirt',     label: 'Skirt',     image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1679-image-1.jpg' },
+    { id: 'Top',       label: 'Top',       image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1866-image-1.jpg' },
+    { id: 'Tracksuit', label: 'Tracksuit', image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1923-image-1.jpg' },
+    { id: 'Blouse',    label: 'Blouse',    image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1044-image-1.jpg' },
+    { id: 'Leggings',  label: 'Leggings',  image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1444-image-1.jpg' },
+    { id: 'Jumpsuit',  label: 'Jumpsuit',  image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1301-image-1.jpg' },
+    { id: 'Saree',     label: 'Saree',     image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1541-image-1.jpg' },
   ],
   men: [
-    { id: 'Shirt',    label: 'Shirt',    image: null },
-    { id: 'T-shirt',  label: 'T-Shirt',  image: null },
-    { id: 'Jeans',    label: 'Jeans',    image: null },
-    { id: 'Trousers', label: 'Trousers', image: null },
-    { id: 'Hoodie',   label: 'Hoodie',   image: null },
-    { id: 'Jacket',   label: 'Jacket',   image: null },
-    { id: 'Coat',     label: 'Coat',     image: null },
-    { id: 'Sweater',  label: 'Sweater',  image: null },
-    { id: 'Shorts',   label: 'Shorts',   image: null },
+    { id: 'Shirt',    label: 'Shirt',    image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1836-image-1.jpg' },
+    { id: 'T-shirt',  label: 'T-Shirt',  image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1836-image-1.jpg' },
+    { id: 'Jeans',    label: 'Jeans',    image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1287-image-1.jpg' },
+    { id: 'Trousers', label: 'Trousers', image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1981-image-1.jpg' },
+    { id: 'Hoodie',   label: 'Hoodie',   image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1193-image-1.jpg' },
+    { id: 'Jacket',   label: 'Jacket',   image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1216-image-1.jpg' },
+    { id: 'Coat',     label: 'Coat',     image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1063-image-1.jpg' },
+    { id: 'Sweater',  label: 'Sweater',  image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1769-image-1.jpg' },
+    { id: 'Shorts',   label: 'Shorts',   image: 'https://xnnawoqefrzduoegoycv.supabase.co/storage/v1/object/public/product_images/1646-image-1.jpg' },
   ],
 };
 
@@ -108,11 +108,6 @@ export default function Home() {
           <h1 className="hero-title">The<br /><em>Latest</em><br />Arrivals</h1>
           <div className="hero-cta">
             <Link to="/browse" className="btn-primary">Shop Now</Link>
-            <Link to="/browse" className="btn-ghost">View Collection</Link>
-          </div>
-          <div className="hero-scroll">
-            <div className="scroll-line"></div>
-            <span>Scroll</span>
           </div>
         </div>
         <div className="hero-right">

@@ -78,3 +78,25 @@ FILES MODIFIED & CREATED
 4. `Frontend/src/Layout/Navbar.jsx`    — Updated user icon link to point to /login when logged out
 5. `Frontend/src/pages/Profile.jsx`   — Added unauthenticated redirect to /login
 6. `LOGIN_IMPLEMENTATION.txt`          — This documentation file
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4. EMAIL VERIFICATION VIA BREVO HTTPS API
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Why Brevo instead of Resend or Nodemailer SMTP:
+  • Resend requires purchasing and verifying a custom domain to send emails to arbitrary users.
+  • Nodemailer with Gmail SMTP worked locally, but failed on Render's free tier with `ETIMEDOUT` (`Connection timeout`) because Render blocks outbound SMTP ports (465/587).
+  • Brevo's HTTP API sends over standard HTTPS (port 443), which Render never blocks, and its free tier allows verifying a single Gmail sender (`saadfitzyyy@gmail.com`) without buying a domain.
+
+- How It Was Implemented:
+  1. `Backend/Expreserver/utils/mailer.js`:
+     • Replaced the Nodemailer SMTP transporter with a `fetch` POST request to `https://api.brevo.com/v3/smtp/email`.
+     • Authenticates using `process.env.BREVO_API_KEY` (`api-key` header) and sends from `process.env.EMAIL_USER` (`saadfitzyyy@gmail.com`).
+     • Throws a descriptive error on non-2xx responses so `authController.js` can roll back the unverified user row if sending fails.
+  2. `Backend/Expreserver/controllers/authController.js`:
+     • On signup (`registerUser`), inserts the user with `email_verified = FALSE`, signs a 24-hour JWT (`{ userId, email, purpose: 'email-verification' }`), and emails `${FRONTEND_URL}/verify-email?token=...`.
+     • On login (`loginUser`), blocks unverified users (`!user.email_verified`) with HTTP 403.
+     • On verification (`GET /api/auth/verify-email`), validates the JWT and sets `email_verified = TRUE` in PostgreSQL.
+  3. `Frontend/src/pages/Login.jsx` & `Frontend/src/pages/VerifyEmail.jsx`:
+     • `Login.jsx` displays a confirmation message to check email after registration instead of logging in immediately.
+     • `VerifyEmail.jsx` (route `/verify-email`) calls `GET ${API_URL}/api/auth/verify-email?token=...` and links to `/login` once verified.

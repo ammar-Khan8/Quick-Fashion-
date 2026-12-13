@@ -1,0 +1,50 @@
+ADD TO CART IMPLEMENTATION — CHANGE LOG
+========================================
+
+How It Works:
+The shopping bag is persisted in `localStorage` under the `"cart"` key and synchronized across components using a custom `cartChange` window event (matching the existing `authChange` pattern).
+
+1. Frontend/src/utils/cart.js (ADDED)
+   - Purpose: Centralizes all cart state operations.
+   - Functions:
+     - `getCart()`: Safely parses the `"cart"` array from `localStorage`.
+     - `saveCart(items)`: Saves the updated array to `localStorage` and dispatches `window.dispatchEvent(new Event('cartChange'))`.
+     - `addToCart({ id, name, price, image, size, maxStock, qty })`: Validates the item, checks `maxStock` so quantity cannot exceed available stock for that size, increments `qty` if the same `id` + `size` exists, or appends a new entry.
+     - `updateCartQty(id, size, delta)`: Adjusts quantity clamped between `1` and `maxStock` (when known) and persists.
+     - `removeFromCart(id, size)`: Removes the matching item and persists.
+     - `getCartCount()`: Returns total item quantity across the bag.
+
+2. Frontend/src/pages/Product.jsx (MODIFIED)
+   - Purpose: Wired the "Add to bag" button to the cart utility.
+   - Change: Imports `addToCart`, adds `addedFeedback` state, and on click saves `{ id, name, price, image, size: selectedSize, qty: 1 }` to the bag while showing `"Added to bag ✓"` for 1.5 seconds.
+
+3. Frontend/src/pages/Cart.jsx (MODIFIED)
+   - Purpose: Connects the Bag page to real persisted cart items.
+   - Change: Initializes `items` from `getCart()`, listens to `cartChange` and `storage` events, wires quantity `−`/`+` and `Remove` buttons to `updateCartQty` and `removeFromCart`, and renders each product's image and link to `/product/${item.id}`.
+
+4. Frontend/src/pages/Cart.css (MODIFIED)
+   - Purpose: Ensures product thumbnails in the bag render cleanly.
+   - Change: Added `.cart-pic-img` with `object-fit: cover` inside `.cart-pic`.
+
+
+ISSUES ENCOUNTERED, ROOT CAUSES & FIXES
+=======================================
+
+1. Missing Product Name, Image, and Price (₹0) in Cart & Order Summary
+   - Issue: Items added to the bag showed no name or thumbnail image, and both the item price and Order Summary displayed ₹0.
+   - Root Cause: `GET /api/products/:id` returns `{ product, variants, reviews }`, so the product fields live on `productData.product`. `Product.jsx` was reading `productData.id`, `productData.name`, `productData.price`, and `productData.image_url` directly, which were all `undefined` (defaulting `price` to `0`).
+   - Fix: Updated `Product.jsx` to pass `product.id`, `product.name`, `Number(product.price)`, and `imageUrl` (with fallback) to `addToCart()`. Also updated `getCart()` in `Frontend/src/utils/cart.js` to filter out any malformed entries missing `id` or `name` so old broken items in `localStorage` are ignored.
+
+2. Currency & Delivery Threshold Mismatch
+   - Issue: Cart prices and Order Summary were formatted in `£` with a £75 free-delivery threshold instead of `₹`.
+   - Root Cause: Initial `Cart.jsx` formatting was copied from the static HTML template.
+   - Fix: Updated `money()` in `Cart.jsx` to format in `₹` (`en-IN`), set `FREE_SHIPPING_THRESHOLD = 999` and `STANDARD_SHIPPING_FEE = 99`, and updated the empty-bag copy to `₹999`.
+
+3. Quantity Exceeding Available Variant Stock
+   - Issue: Users could increase a cart item's quantity (e.g., to 4 units) even when the selected size only had 3 units in stock in the database.
+   - Root Cause: `maxStock` for the selected size variant was not stored on the cart item or checked during `addToCart` / `updateCartQty`.
+   - Fix:
+     - Passed `maxStock: currentStock` from `Product.jsx` into `addToCart()`.
+     - Enforced `maxStock` limits in `addToCart()` and `updateCartQty()` in `Frontend/src/utils/cart.js`.
+     - Disabled the `+` button in `Cart.jsx` (and `−` at `1`) when `qty >= maxStock`, and displayed `"Only <N> in stock"`.
+     - Disabled the "Add to bag" button in `Product.jsx` when `currentStock === 0` and showed `"Max stock (<N>) in bag"` when the user attempts to exceed stock.

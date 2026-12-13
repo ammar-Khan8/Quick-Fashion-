@@ -1,0 +1,251 @@
+.profile-breadcrumb {
+  padding: 24px 40px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.profile-breadcrumb a {
+  color: var(--text, #1a1917);
+  text-decoration: none;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.profile-breadcrumb a:hover {
+  opacity: 1;
+}
+
+.profile-breadcrumb span.sep {
+  opacity: 0.3;
+  font-size: 9px;
+}
+
+.profile-breadcrumb span.current {
+  opacity: 0.85;
+}
+
+.profile-page {
+  padding: 28px 40px 120px;
+}
+
+.profile-page h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 300;
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.05;
+  margin-bottom: 40px;
+}
+
+.profile-page h1 em {
+  font-style: italic;
+  color: var(--accent, #b8956a);
+}
+
+.profile-me {
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.profile-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--black, #0a0a0a);
+  color: var(--accent, #b8956a);
+  display: grid;
+  place-items: center;
+  font: 300 32px 'Cormorant Garamond', serif;
+  margin-bottom: 16px;
+}
+
+.profile-who h2,
+.profile-details summary {
+  font: 300 30px 'Cormorant Garamond', serif;
+}
+
+.profile-muted {
+  font-size: 12px;
+  color: #6d675f;
+  line-height: 1.8;
+}
+
+.profile-outline {
+  display: block;
+  background: none;
+  border: 1px solid var(--text, #1a1917);
+  padding: 14px 32px;
+  margin-top: 18px;
+  font: 500 10px 'DM Sans', sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text, #1a1917);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.profile-outline:hover {
+  background: var(--black, #0a0a0a);
+  color: var(--white, #f5f3ef);
+}
+
+.profile-out {
+  margin: 48px auto 0;
+  text-align: center;
+}
+
+.profile-me h3 {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-weight: 500;
+  margin: 64px 0 16px;
+}
+
+.profile-line {
+  border-top: 1px solid rgba(26, 25, 23, 0.12);
+}
+
+.profile-details {
+  text-align: left;
+}
+
+.profile-details:last-of-type {
+  border-bottom: 1px solid rgba(26, 25, 23, 0.12);
+}
+
+.profile-details summary {
+  font-size: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.profile-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.profile-details summary span {
+  transition: transform 0.2s ease;
+}
+
+.profile-details[open] summary span {
+  transform: rotate(45deg);
+}
+
+.profile-in {
+  padding-bottom: 20px;
+}
+
+.profile-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 11px 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.profile-row input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--black, #0a0a0a);
+  cursor: pointer;
+}
+
+.profile-text-btn {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text, #1a1917);
+  opacity: 0.6;
+  cursor: pointer;
+  text-decoration: none;
+  padding-bottom: 3px;
+}
+
+.profile-text-btn:hover {
+  opacity: 1;
+}
+
+.profile-text-btn.danger {
+  color: #b04040;
+}
+
+.profile-form,
+.profile-confirm {
+  text-align: left;
+  margin-top: 24px;
+}
+
+.profile-form label {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 18px;
+}
+
+.profile-form input,
+.profile-confirm input {
+  display: block;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--stone, #c4bfb5);
+  padding: 10px 0;
+  font: 300 15px 'DM Sans', sans-serif;
+  color: var(--text, #1a1917);
+}
+
+.profile-btn-add {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  padding: 16px 24px;
+  background: var(--black, #0a0a0a);
+  color: var(--white, #f5f3ef);
+  border: 0;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.profile-btn-add.red {
+  background: #b04040;
+}
+
+.profile-btn-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 980px) {
+  .profile-breadcrumb {
+    padding: 20px 24px 0;
+  }
+
+  .profile-page {
+    padding: 24px 24px 80px;
+  }
+}

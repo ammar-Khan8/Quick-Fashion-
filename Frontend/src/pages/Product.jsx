@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import './Product.css';
 import { API_URL } from '../config/api';
+import { addToCart } from '../utils/cart';
 
 const Product = () => {
   const { id } = useParams();
@@ -9,6 +10,7 @@ const Product = () => {
   const [loading, setLoading] = useState(true);
   const [selectedSize, setSelectedSize] = useState('M');
   const [openAcc, setOpenAcc] = useState({ desc: true, reviews: false });
+  const [bagFeedback, setBagFeedback] = useState('');
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -135,7 +137,32 @@ const Product = () => {
           </div>
 
           <div className="actions">
-            <button className="btn-add" type="button">Add to bag</button>
+            <button
+              className="btn-add"
+              type="button"
+              disabled={currentStock === 0}
+              onClick={() => {
+                const result = addToCart({
+                  id: product.id,
+                  name: product.name,
+                  price: Number(product.price),
+                  image: imageUrl,
+                  size: selectedSize,
+                  maxStock: currentStock,
+                  qty: 1,
+                });
+                if (result.added) {
+                  setBagFeedback('Added to bag ✓');
+                } else if (result.reason === 'max_stock') {
+                  setBagFeedback(`Max stock (${currentStock}) in bag`);
+                } else if (result.reason === 'out_of_stock') {
+                  setBagFeedback('Out of stock');
+                }
+                setTimeout(() => setBagFeedback(''), 1500);
+              }}
+            >
+              {currentStock === 0 ? 'Out of stock' : bagFeedback || 'Add to bag'}
+            </button>
             <button className="btn-save" type="button">♡</button>
           </div>
 
