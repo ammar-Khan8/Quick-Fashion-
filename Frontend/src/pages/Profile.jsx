@@ -45,6 +45,19 @@ function getInitials(name) {
     .toUpperCase();
 }
 
+const EMPTY_ADDRESS_FORM = {
+  label: '',
+  full_name: '',
+  phone: '',
+  address_line1: '',
+  address_line2: '',
+  city: '',
+  state: '',
+  postal_code: '',
+  country: 'India',
+  is_default: false,
+};
+
 const Profile = () => {
   const { username } = useParams();
   const navigate = useNavigate();
@@ -53,69 +66,98 @@ const Profile = () => {
     username || localStorage.getItem('username') || 'Guest'
   );
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('+44 7700 900123');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(true);
   const [logoutError, setLogoutError] = useState('');
 
   // Edit profile state
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState('');
-  const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState({ type: '', text: '' });
+
+  // Saved addresses state
+  const [addresses, setAddresses] = useState([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+  const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS_FORM);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressFeedback, setAddressFeedback] = useState({ type: '', text: '' });
 
   // Delete account confirmation state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteWord, setDeleteWord] = useState('');
   const [deleteMessage, setDeleteMessage] = useState('');
 
+  async function authFetch(path, options = {}) {
+    let token = localStorage.getItem('token');
+    if (!token) return null;
+
+    const makeRequest = (bearer) =>
+      fetch(`${API_URL}${path}`, {
+        ...options,
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options.headers || {}),
+          Authorization: `Bearer ${bearer}`,
+        },
+      });
+
+    let res = await makeRequest(token);
+    if (res.status === 401) {
+      const newAccessToken = await tryRefreshAccessToken();
+      if (!newAccessToken) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('username');
+        window.dispatchEvent(new Event('authChange'));
+        return null;
+      }
+      localStorage.setItem('token', newAccessToken);
+      res = await makeRequest(newAccessToken);
+    }
+
+    return res;
+  }
+
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) {
       setLoading(false);
+      setAddressesLoading(false);
       navigate('/login');
       return;
     }
 
     (async () => {
       try {
-        let res = await fetch(`${API_URL}/api/auth/profile`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (res.status === 401) {
-          const newAccessToken = await tryRefreshAccessToken();
-
-          if (!newAccessToken) {
-            localStorage.removeItem('token');
-            localStorage.removeItem('username');
-            window.dispatchEvent(new Event('authChange'));
-            setDisplayName('Guest');
-            setLoading(false);
-            return;
-          }
-
-          localStorage.setItem('token', newAccessToken);
-          res = await fetch(`${API_URL}/api/auth/profile`, {
-            headers: { Authorization: `Bearer ${newAccessToken}` },
-          });
-        }
-
-        if (!res.ok) {
+        const res = await authFetch('/api/auth/profile');
+        if (!res || !res.ok) {
           localStorage.removeItem('token');
           localStorage.removeItem('username');
           window.dispatchEvent(new Event('authChange'));
           setDisplayName('Guest');
           setLoading(false);
+          setAddressesLoading(false);
           return;
         }
 
         const data = await res.json();
         const name = data?.user?.name || localStorage.getItem('username') || 'Guest';
         setDisplayName(name);
-        if (data?.user?.email) {
-          setEmail(data.user.email);
-        }
+        setEmail(data?.user?.email || '');
+        setPhone(data?.user?.phone || '');
         localStorage.setItem('username', name);
+
+        const addrRes = await authFetch('/api/addresses');
+        if (addrRes && addrRes.ok) {
+          const addrData = await addrRes.json();
+          setAddresses(Array.isArray(addrData.addresses) ? addrData.addresses : []);
+        } else {
+          setAddressFeedback({ type: 'error', text: 'Could not load saved addresses.' });
+        }
       } catch (err) {
         console.error('Profile fetch error', err);
         localStorage.removeItem('token');
@@ -123,6 +165,7 @@ const Profile = () => {
         window.dispatchEvent(new Event('authChange'));
       } finally {
         setLoading(false);
+        setAddressesLoading(false);
       }
     })();
   }, [username, navigate]);
@@ -152,23 +195,164 @@ const Profile = () => {
 
   const startEditing = () => {
     setEditName(displayName);
-    setEditEmail(email);
     setEditPhone(phone);
+    setProfileFeedback({ type: '', text: '' });
     setEditing(true);
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const trimmedName = editName.trim();
-    if (trimmedName) {
-      setDisplayName(trimmedName);
-      localStorage.setItem('username', trimmedName);
+    setProfileFeedback({ type: '', text: '' });
+    setSavingProfile(true);
+
+    try {
+      const res = await authFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: editName.trim(),
+          phone: editPhone.trim(),
+        }),
+      });
+
+      if (!res) {
+        navigate('/login');
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        setProfileFeedback({ type: 'error', text: data.error || 'Failed to update profile.' });
+        return;
+      }
+
+      const updatedName = data.user?.name || editName.trim();
+      setDisplayName(updatedName);
+      setPhone(data.user?.phone || '');
+      localStorage.setItem('username', updatedName);
       window.dispatchEvent(new Event('authChange'));
+      setEditing(false);
+      setProfileFeedback({ type: 'success', text: 'Profile updated.' });
+    } catch {
+      setProfileFeedback({ type: 'error', text: 'Unable to update profile. Please try again.' });
+    } finally {
+      setSavingProfile(false);
     }
-    setEmail(editEmail.trim());
-    setPhone(editPhone.trim());
-    setEditing(false);
   };
+
+  const openAddAddress = () => {
+    setEditingAddressId(null);
+    setAddressForm({
+      ...EMPTY_ADDRESS_FORM,
+      full_name: displayName !== 'Guest' ? displayName : '',
+      phone: phone || '',
+      is_default: addresses.length === 0,
+    });
+    setAddressFeedback({ type: '', text: '' });
+    setAddressFormOpen(true);
+  };
+
+  const openEditAddress = (addr) => {
+    setEditingAddressId(addr.id);
+    setAddressForm({
+      label: addr.label || '',
+      full_name: addr.full_name || '',
+      phone: addr.phone || '',
+      address_line1: addr.address_line1 || '',
+      address_line2: addr.address_line2 || '',
+      city: addr.city || '',
+      state: addr.state || '',
+      postal_code: addr.postal_code || '',
+      country: addr.country || 'India',
+      is_default: Boolean(addr.is_default),
+    });
+    setAddressFeedback({ type: '', text: '' });
+    setAddressFormOpen(true);
+  };
+
+  const handleSaveAddress = async (e) => {
+    e.preventDefault();
+    setAddressFeedback({ type: '', text: '' });
+    setSavingAddress(true);
+
+    try {
+      const path = editingAddressId ? `/api/addresses/${editingAddressId}` : '/api/addresses';
+      const method = editingAddressId ? 'PUT' : 'POST';
+
+      const res = await authFetch(path, {
+        method,
+        body: JSON.stringify(addressForm),
+      });
+
+      if (!res) {
+        navigate('/login');
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        setAddressFeedback({ type: 'error', text: data.error || 'Could not save address.' });
+        return;
+      }
+
+      setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
+      setAddressFormOpen(false);
+      setEditingAddressId(null);
+      setAddressFeedback({
+        type: 'success',
+        text: editingAddressId ? 'Address updated.' : 'Address added.',
+      });
+    } catch {
+      setAddressFeedback({ type: 'error', text: 'Unable to save address. Please try again.' });
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
+  const handleSetDefaultAddress = async (id) => {
+    setAddressFeedback({ type: '', text: '' });
+    try {
+      const res = await authFetch(`/api/addresses/${id}/default`, { method: 'PATCH' });
+      if (!res) {
+        navigate('/login');
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setAddressFeedback({ type: 'error', text: data.error || 'Could not update default address.' });
+        return;
+      }
+      setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
+      setAddressFeedback({ type: 'success', text: 'Default address updated.' });
+    } catch {
+      setAddressFeedback({ type: 'error', text: 'Unable to update default address.' });
+    }
+  };
+
+  const handleDeleteAddress = async (id) => {
+    setAddressFeedback({ type: '', text: '' });
+    try {
+      const res = await authFetch(`/api/addresses/${id}`, { method: 'DELETE' });
+      if (!res) {
+        navigate('/login');
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setAddressFeedback({ type: 'error', text: data.error || 'Could not delete address.' });
+        return;
+      }
+      setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
+      if (editingAddressId === id) {
+        setAddressFormOpen(false);
+        setEditingAddressId(null);
+      }
+      setAddressFeedback({ type: 'success', text: 'Address removed.' });
+    } catch {
+      setAddressFeedback({ type: 'error', text: 'Unable to delete address.' });
+    }
+  };
+
+  const defaultAddress = addresses.find((a) => a.is_default) || null;
 
   if (loading) {
     return (
@@ -216,7 +400,19 @@ const Profile = () => {
               <div className="profile-avatar">{getInitials(displayName)}</div>
               <h2>{displayName}</h2>
               {email && <p className="profile-muted">{email}</p>}
-              <p className="profile-muted">{phone}</p>
+              {phone && <p className="profile-muted">{phone}</p>}
+              {defaultAddress && (
+                <p className="profile-muted" style={{ marginTop: '6px' }}>
+                  Default address ({defaultAddress.label}): {defaultAddress.address_line1}
+                  {defaultAddress.address_line2 ? `, ${defaultAddress.address_line2}` : ''},{' '}
+                  {defaultAddress.city}, {defaultAddress.state} {defaultAddress.postal_code}
+                </p>
+              )}
+              {profileFeedback.text && (
+                <p className={`profile-feedback ${profileFeedback.type}`}>
+                  {profileFeedback.text}
+                </p>
+              )}
               <button type="button" className="profile-outline" onClick={startEditing}>
                 Edit profile
               </button>
@@ -232,30 +428,33 @@ const Profile = () => {
                 />
               </label>
               <label>
-                Email
-                <input
-                  type="email"
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  required
-                />
+                Email (cannot be changed)
+                <input type="email" value={email} disabled style={{ opacity: 0.6 }} />
               </label>
               <label>
-                Phone
+                Phone (optional)
                 <input
                   type="tel"
+                  placeholder="Add phone number"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
-                  required
                 />
               </label>
-              <button type="submit" className="profile-btn-add">
-                Save changes
+              {profileFeedback.text && (
+                <p className={`profile-feedback ${profileFeedback.type}`}>
+                  {profileFeedback.text}
+                </p>
+              )}
+              <button type="submit" className="profile-btn-add" disabled={savingProfile}>
+                {savingProfile ? 'Saving...' : 'Save changes'}
               </button>
               <button
                 type="button"
                 className="profile-text-btn"
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  setEditing(false);
+                  setProfileFeedback({ type: '', text: '' });
+                }}
               >
                 Cancel
               </button>
@@ -269,32 +468,184 @@ const Profile = () => {
               Saved addresses<span aria-hidden="true">+</span>
             </summary>
             <div className="profile-in">
-              <div className="profile-row">
-                <span>
-                  <b>Home (default)</b>
-                  <br />
-                  12 Alder Street, London E1 6AN
-                </span>
-                <button type="button" className="profile-text-btn">
-                  Edit
-                </button>
-              </div>
-              <div className="profile-row">
-                <span>
-                  <b>Work</b>
-                  <br />
-                  40 Mercer Row, London EC2V 8AA
-                </span>
-                <button type="button" className="profile-text-btn">
-                  Edit
-                </button>
-              </div>
-              <div className="profile-row">
-                <span />
-                <button type="button" className="profile-text-btn">
-                  Add address
-                </button>
-              </div>
+              {addressesLoading ? (
+                <p className="profile-muted">Loading addresses...</p>
+              ) : addresses.length === 0 ? (
+                <p className="profile-muted">No saved addresses yet.</p>
+              ) : (
+                addresses.map((addr) => (
+                  <div className="profile-row" key={addr.id}>
+                    <span>
+                      <b>
+                        {addr.label}
+                        {addr.is_default ? ' (default)' : ''}
+                      </b>
+                      <br />
+                      {addr.full_name} · {addr.phone}
+                      <br />
+                      {addr.address_line1}
+                      {addr.address_line2 ? `, ${addr.address_line2}` : ''}, {addr.city},{' '}
+                      {addr.state} {addr.postal_code}, {addr.country}
+                    </span>
+                    <div className="profile-addr-actions">
+                      {!addr.is_default && (
+                        <button
+                          type="button"
+                          className="profile-text-btn"
+                          onClick={() => handleSetDefaultAddress(addr.id)}
+                        >
+                          Set default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="profile-text-btn"
+                        onClick={() => openEditAddress(addr)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="profile-text-btn danger"
+                        onClick={() => handleDeleteAddress(addr.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {addressFeedback.text && (
+                <p className={`profile-feedback ${addressFeedback.type}`}>
+                  {addressFeedback.text}
+                </p>
+              )}
+
+              {!addressFormOpen ? (
+                <div className="profile-row">
+                  <span />
+                  <button
+                    type="button"
+                    className="profile-text-btn"
+                    onClick={openAddAddress}
+                  >
+                    Add address
+                  </button>
+                </div>
+              ) : (
+                <form className="profile-form" onSubmit={handleSaveAddress}>
+                  <label>
+                    Label (e.g. Home, Work)
+                    <input
+                      value={addressForm.label}
+                      onChange={(e) => setAddressForm({ ...addressForm, label: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Full name
+                    <input
+                      value={addressForm.full_name}
+                      onChange={(e) =>
+                        setAddressForm({ ...addressForm, full_name: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    Phone
+                    <input
+                      type="tel"
+                      value={addressForm.phone}
+                      onChange={(e) => setAddressForm({ ...addressForm, phone: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Address line 1
+                    <input
+                      value={addressForm.address_line1}
+                      onChange={(e) =>
+                        setAddressForm({ ...addressForm, address_line1: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    Address line 2 (optional)
+                    <input
+                      value={addressForm.address_line2}
+                      onChange={(e) =>
+                        setAddressForm({ ...addressForm, address_line2: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    City
+                    <input
+                      value={addressForm.city}
+                      onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    State
+                    <input
+                      value={addressForm.state}
+                      onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Postal code
+                    <input
+                      value={addressForm.postal_code}
+                      onChange={(e) =>
+                        setAddressForm({ ...addressForm, postal_code: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    Country
+                    <input
+                      value={addressForm.country}
+                      onChange={(e) =>
+                        setAddressForm({ ...addressForm, country: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label className="profile-checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={addressForm.is_default}
+                      onChange={(e) =>
+                        setAddressForm({ ...addressForm, is_default: e.target.checked })
+                      }
+                    />
+                    Set as default address
+                  </label>
+                  <button type="submit" className="profile-btn-add" disabled={savingAddress}>
+                    {savingAddress
+                      ? 'Saving...'
+                      : editingAddressId
+                      ? 'Save address'
+                      : 'Add address'}
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-text-btn"
+                    onClick={() => {
+                      setAddressFormOpen(false);
+                      setEditingAddressId(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
             </div>
           </details>
 

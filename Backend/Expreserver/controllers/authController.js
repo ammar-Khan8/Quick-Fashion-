@@ -213,7 +213,7 @@ export async function getProfile(req, res) {
     }
 
     const result = await pool.query(
-      'SELECT id, name, email FROM users WHERE id = $1',
+      'SELECT id, name, email, phone FROM users WHERE id = $1',
       [userId]
     );
 
@@ -224,6 +224,36 @@ export async function getProfile(req, res) {
     return res.json({ user: result.rows[0] });
   } catch (error) {
     console.error('getProfile error:', error);
+    return res.status(500).json({ error: 'Internal server error.' });
+  }
+}
+
+export async function updateProfile(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    const name = String(req.body?.name || '').trim();
+    const phone = String(req.body?.phone || '').trim() || null;
+
+    if (!name) {
+      return res.status(400).json({ error: 'Name is required.' });
+    }
+
+    const result = await pool.query(
+      'UPDATE users SET name = $1, phone = $2 WHERE id = $3 RETURNING id, name, email, phone',
+      [name, phone, userId]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+
+    return res.json({ user: result.rows[0] });
+  } catch (error) {
+    console.error('updateProfile error:', error);
     return res.status(500).json({ error: 'Internal server error.' });
   }
 }

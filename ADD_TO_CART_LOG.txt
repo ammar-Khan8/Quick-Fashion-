@@ -48,3 +48,16 @@ ISSUES ENCOUNTERED, ROOT CAUSES & FIXES
      - Enforced `maxStock` limits in `addToCart()` and `updateCartQty()` in `Frontend/src/utils/cart.js`.
      - Disabled the `+` button in `Cart.jsx` (and `−` at `1`) when `qty >= maxStock`, and displayed `"Only <N> in stock"`.
      - Disabled the "Add to bag" button in `Product.jsx` when `currentStock === 0` and showed `"Max stock (<N>) in bag"` when the user attempts to exceed stock.
+
+
+4. Shared Cart Across All Users & Accounts (No Per-User Persistence)
+   - Issue: Whether a user was logged out, logged in, or switched accounts on the same browser, everyone saw the exact same cart—and logged-in carts did not persist across devices.
+   - Root Cause: `Frontend/src/utils/cart.js` stored all items in `localStorage` under a single global `'cart'` key with no backend persistence or account scoping.
+   - Fix (Full Backend Cart — Option B):
+     - Database (`Backend/Expreserver/db/migrations/create_cart_items.sql`): Created `public.cart_items` referencing `users(id)` and `product_variants(id)` (`ON DELETE CASCADE`) with `UNIQUE (user_id, variant_id)` to prevent duplicate entries per user/product/size.
+     - Backend (`Backend/Expreserver/controllers/cartController.js`, `routes/cart.js`, `index.js`): Added authenticated `/api/cart` endpoints (`GET /`, `POST /`, `POST /merge`, `PUT /:variantId`, `DELETE /:variantId`) protected by `authMiddleware`. All queries derive `user_id` exclusively from `req.user.id` and validate variants/stock against `product_variants`. `POST /api/cart/merge` runs inside a PostgreSQL transaction (`BEGIN`/`COMMIT`/`ROLLBACK` with `FOR UPDATE`).
+     - Frontend (`Frontend/src/utils/cart.js`, `Product.jsx`, `Cart.jsx`, `Login.jsx`, `Profile.jsx`):
+       • Scoped guest carts to `localStorage` key `'cart:guest'`.
+       • Routed authenticated cart operations to `/api/cart` (with automatic `401` token refresh).
+       • Merged `'cart:guest'` into the database cart on login (clearing `'cart:guest'` only if the merge succeeds).
+       • Cleared in-memory cart state on logout (`clearAuthCartCache()`) without deleting the user's database cart, and synced `Cart.jsx` with `authChange` so switching accounts never exposes a previous user's items.
