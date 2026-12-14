@@ -1,6 +1,7 @@
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { API_URL } from '../config/api';
+import { clearAuthCartCache } from '../utils/cart';
 import './Profile.css';
 
 let refreshPromise = null;
@@ -144,6 +145,7 @@ const Profile = () => {
 
     localStorage.removeItem('token');
     localStorage.removeItem('username');
+    clearAuthCartCache();
     window.dispatchEvent(new Event('authChange'));
     navigate('/login');
   };

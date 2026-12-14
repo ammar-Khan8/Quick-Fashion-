@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import './Login.css';
 import { API_URL } from '../config/api';
+import { mergeGuestCart } from '../utils/cart';
 
 const Login = ({ initialMode = 'signin' }) => {
   const location = useLocation();
@@ -67,6 +68,12 @@ const Login = ({ initialMode = 'signin' }) => {
       const resolvedUsername = data.username || data.user?.name || data.user?.username || siEmail;
       if (resolvedUsername) {
         localStorage.setItem('username', resolvedUsername);
+      }
+
+      try {
+        await mergeGuestCart();
+      } catch (mergeErr) {
+        console.error('Guest cart merge failed:', mergeErr);
       }
 
       window.dispatchEvent(new Event('authChange'));
@@ -145,8 +152,6 @@ const Login = ({ initialMode = 'signin' }) => {
     <div className="login-shell">
       {/* LEFT — Editorial panel */}
       <div className="shell-left">
-        <div className="shell-figure"></div>
-        <div className="shell-ring"></div>
         <div className="shell-eyebrow">Member Access</div>
         <h1 className="shell-title">
           Welcome to a <em>considered</em> way of dressing.

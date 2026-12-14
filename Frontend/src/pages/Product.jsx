@@ -141,9 +141,10 @@ const Product = () => {
               className="btn-add"
               type="button"
               disabled={currentStock === 0}
-              onClick={() => {
-                const result = addToCart({
+              onClick={async () => {
+                const result = await addToCart({
                   id: product.id,
+                  variantId: currentVariant ? currentVariant.id : null,
                   name: product.name,
                   price: Number(product.price),
                   image: imageUrl,
@@ -157,6 +158,8 @@ const Product = () => {
                   setBagFeedback(`Max stock (${currentStock}) in bag`);
                 } else if (result.reason === 'out_of_stock') {
                   setBagFeedback('Out of stock');
+                } else {
+                  setBagFeedback('Could not add to bag');
                 }
                 setTimeout(() => setBagFeedback(''), 1500);
               }}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import emptyBagImg from '../assets/empty-bag-hanger.jpg';
-import { getCart, removeFromCart, updateCartQty } from '../utils/cart';
+import { fetchCart, getCart, removeFromCart, updateCartQty } from '../utils/cart';
 import './Cart.css';
 
 const EMPTY_AISLES = [
@@ -30,23 +30,59 @@ const money = (n) =>
 
 const Cart = () => {
   const [items, setItems] = useState(() => getCart());
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('token')));
+  const [cartError, setCartError] = useState('');
 
   useEffect(() => {
-    const sync = () => setItems(getCart());
-    window.addEventListener('cartChange', sync);
-    window.addEventListener('storage', sync);
+    let active = true;
+
+    const loadCart = async () => {
+      if (localStorage.getItem('token')) {
+        setLoading(true);
+      }
+      setCartError('');
+      try {
+        const loaded = await fetchCart();
+        if (active) setItems(loaded);
+      } catch {
+        if (active) setCartError('Could not load your bag. Please try again.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    const syncLocal = () => setItems(getCart());
+
+    loadCart();
+    window.addEventListener('cartChange', syncLocal);
+    window.addEventListener('authChange', loadCart);
+    window.addEventListener('storage', syncLocal);
     return () => {
-      window.removeEventListener('cartChange', sync);
-      window.removeEventListener('storage', sync);
+      active = false;
+      window.removeEventListener('cartChange', syncLocal);
+      window.removeEventListener('authChange', loadCart);
+      window.removeEventListener('storage', syncLocal);
     };
   }, []);
 
-  const updateQty = (id, size, delta) => {
-    setItems(updateCartQty(id, size, delta));
+  const updateQty = async (item, delta) => {
+    setCartError('');
+    try {
+      const updated = await updateCartQty(item, delta);
+      setItems(updated);
+    } catch {
+      setCartError('Could not update item quantity.');
+    }
   };
 
-  const removeItem = (id, size) => {
-    setItems(removeFromCart(id, size));
+  const removeItem = async (item) => {
+    setCartError('');
+    try {
+      const updated = await removeFromCart(item);
+      setItems(updated);
+    } catch {
+      setCartError('Could not remove item.');
+    }
   };
 
   const subtotal = items.reduce(
@@ -72,7 +108,15 @@ const Cart = () => {
           </h1>
         )}
 
-        {items.length > 0 ? (
+        {cartError && (
+          <p className="cart-muted" style={{ color: '#b71c1c', marginBottom: '16px' }}>
+            {cartError}
+          </p>
+        )}
+
+        {loading ? (
+          <p className="cart-muted">Loading your bag...</p>
+        ) : items.length > 0 ? (
           <div className="cart-split">
             <section>
               {items.map((item) => (
@@ -92,7 +136,7 @@ const Cart = () => {
                     <div className="cart-qty">
                       <button
                         type="button"
-                        onClick={() => updateQty(item.id, item.size, -1)}
+                        onClick={() => updateQty(item, -1)}
                         disabled={item.qty <= 1}
                         aria-label="Decrease quantity"
                       >
@@ -101,7 +145,7 @@ const Cart = () => {
                       <span>{item.qty}</span>
                       <button
                         type="button"
-                        onClick={() => updateQty(item.id, item.size, 1)}
+                        onClick={() => updateQty(item, 1)}
                         disabled={item.maxStock != null && item.qty >= item.maxStock}
                         aria-label="Increase quantity"
                       >
@@ -119,7 +163,7 @@ const Cart = () => {
                     <button
                       type="button"
                       className="cart-text-btn"
-                      onClick={() => removeItem(item.id, item.size)}
+                      onClick={() => removeItem(item)}
                     >
                       Remove
                     </button>
